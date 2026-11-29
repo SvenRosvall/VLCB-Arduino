@@ -101,12 +101,21 @@ void AbstractEventTeachingService::handleLearnMode(const VlcbMessage *msg, unsig
   {
     case MODE_LEARN_ON:
       // Turn on Learn Mode
+      if (controller->getModuleConfig()->nodeNum == 0)
+      {
+        // Not fully initialised. 
+        // TODO: Should check mode but can't check for setup mode outside MNS.
+        controller->sendGRSP(OPC_MODE, getServiceID(), GRSP_INVALID_MODE);
+        return;      
+      }
       enableLearn();
+      controller->sendGRSP(OPC_MODE, getServiceID(), GRSP_OK);
       break;
 
     case MODE_LEARN_OFF:
       // Turn off Learn Mode
       inhibitLearn();
+      controller->sendGRSP(OPC_MODE, getServiceID(), GRSP_OK);
       break;
       
     default:

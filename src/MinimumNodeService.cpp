@@ -533,19 +533,17 @@ void MinimumNodeService::handleModeMessage(const VlcbMessage *msg, unsigned int 
     case MODE_HEARTBEAT_OFF:
       noHeartbeat = (requestedMode == MODE_HEARTBEAT_OFF);
       controller->getModuleConfig()->setHeartbeat(!noHeartbeat);
+      controller->sendGRSP(OPC_MODE, getServiceID(), GRSP_OK);
       break;
       
     case MODE_FCUCOMPAT_ON:
     case MODE_FCUCOMPAT_OFF:
       notFcuCompatible = (requestedMode == MODE_FCUCOMPAT_OFF);
       controller->getModuleConfig()->setFcuCompatability(!notFcuCompatible);
+      controller->sendGRSP(OPC_MODE, getServiceID(), GRSP_OK);
       break;
       
     default:
-      if (instantMode != MODE_NORMAL)
-      { 
-        controller->sendGRSP(OPC_MODE, getServiceID(), CMDERR_INV_CMD);
-      }
       return;
   }
   controller->messageActedOn();
