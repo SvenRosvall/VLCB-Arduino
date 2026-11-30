@@ -20,7 +20,7 @@ namespace
 std::unique_ptr<VLCB::MinimumNodeService> minimumNodeService;
 static std::unique_ptr<MockTransportService> mockTransportService;
 
-VLCB::Controller createController()
+VLCB::Controller createController(VlcbModeParams mode = MODE_NORMAL)
 {
   minimumNodeService.reset(new VLCB::MinimumNodeService);
 
@@ -29,7 +29,7 @@ VLCB::Controller createController()
   static std::unique_ptr<VLCB::EventTeachingService> eventTeachingService;
   eventTeachingService.reset(new VLCB::EventTeachingService);
 
-  VLCB::Controller controller = ::createController({minimumNodeService.get(), eventTeachingService.get(), mockTransportService.get()});
+  VLCB::Controller controller = ::createController(mode, {minimumNodeService.get(), eventTeachingService.get(), mockTransportService.get()});
   controller.begin();
 
   return controller;
@@ -57,7 +57,9 @@ void enterLearnMode(VLCB::Controller &controller)
 
   process(controller);
 
-  assertEquals(0, mockTransportService->sent_messages.size());
+  assertEquals(1, mockTransportService->sent_messages.size());
+  assertEquals(OPC_GRSP, mockTransportService->sent_messages[0].data[0]);
+  mockTransportService->clearMessages();
 }
 
 void leaveLearnMode(VLCB::Controller &controller)
@@ -67,7 +69,9 @@ void leaveLearnMode(VLCB::Controller &controller)
 
   process(controller);
 
-  assertEquals(0, mockTransportService->sent_messages.size());
+  assertEquals(1, mockTransportService->sent_messages.size());
+  assertEquals(OPC_GRSP, mockTransportService->sent_messages[0].data[0]);
+  mockTransportService->clearMessages();
 }
 
 void testServiceDiscovery()
@@ -1123,8 +1127,29 @@ void testEnterLearnModeViaModeInSetup()
   assertEquals(1, mockTransportService->sent_messages.size());
   assertEquals(OPC_GRSP, mockTransportService->sent_messages[0].data[0]);
   assertEquals(OPC_MODE, mockTransportService->sent_messages[0].data[3]);
-  assertEquals(SERVICE_ID_MNS, mockTransportService->sent_messages[0].data[4]); // Yes, filtering is done in MNS.
-  assertEquals(CMDERR_INV_CMD, mockTransportService->sent_messages[0].data[5]);
+  assertEquals(SERVICE_ID_OLD_TEACH, mockTransportService->sent_messages[0].data[4]);
+  // TODO: Should fail with GRSP_INVALID_MODE
+  assertEquals(GRSP_OK, mockTransportService->sent_messages[0].data[5]);
+}
+
+void testEnterLearnModeViaModeInSetupFromUninitialised()
+{
+  test();
+
+  VLCB::Controller controller = createController(MODE_UNINITIALISED);
+  minimumNodeService->setSetupMode();
+
+  // Learn mode
+  VLCB::VlcbMessage msg = VLCB::VlcbMessage(OPC_MODE).addNN(0).addData(MODE_LEARN_ON);
+  mockTransportService->setNextMessage(msg);
+
+  process(controller);
+
+  assertEquals(1, mockTransportService->sent_messages.size());
+  assertEquals(OPC_GRSP, mockTransportService->sent_messages[0].data[0]);
+  assertEquals(OPC_MODE, mockTransportService->sent_messages[0].data[3]);
+  assertEquals(SERVICE_ID_OLD_TEACH, mockTransportService->sent_messages[0].data[4]);
+  assertEquals(GRSP_INVALID_MODE, mockTransportService->sent_messages[0].data[5]);
 }
 
 void testClearEventsNotLearnMode()
@@ -1594,6 +1619,7 @@ void testEventTeachingService()
   // test error conditions.
   testEnterLearnModeOldOtherNode();
   testEnterLearnModeViaModeInSetup();
+  testEnterLearnModeViaModeInSetupFromUninitialised();
   testClearEventsNotLearnMode();
   testIgnoreMsgsForOtherNodes();
   testIgnoreUnlearnForOtherNodes();

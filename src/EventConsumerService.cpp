@@ -130,11 +130,13 @@ void EventConsumerService::handleConsumedMessage(const VlcbMessage *msg)
         case MODE_EVENT_ACK_ON:
           // Turn on Event Acknowledge Mode
           controller->getModuleConfig()->setEventAck(true);
+          controller->sendGRSP(OPC_MODE, getServiceID(), GRSP_OK);
           break;
 
         case MODE_EVENT_ACK_OFF:
           // Turn off Event Acknowledge Mode
           controller->getModuleConfig()->setEventAck(false);
+          controller->sendGRSP(OPC_MODE, getServiceID(), GRSP_OK);
           break;
           
         default:
